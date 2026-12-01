@@ -86,7 +86,11 @@ elseif strcmpi(cohmodel,'Bowen')
     K = -sqrt(ay.^2+az.^2)./meanU;
 
     modelFunCoh = @(K,f) exp(K.*f);
-
+elseif strcmpi(cohmodel,'IEC')
+    K=sqrt(dy.^2+dz.^2);
+    Lambda1=0.7.*min(60,z_hub);
+    Lc=8.1.*Lambda1;
+    modelFunCoh=@(K,freq)exp(-12.*sqrt((freq.*K./Uhub).^2+(0.12.*K./Lc).^2));
 
 elseif strcmpi(cohmodel,'Bowen2')
     [K] = coh_bowen2(Cy,Cz,f,meanU,dy,dz,z_avg);
@@ -109,7 +113,6 @@ elseif strcmpi(cohmodel,'vogt')
     K(:,:,2) = -1./z_avg.*sqrt(dummy1 + dummy2);
 
     modelFunCoh = @(K,f) exp(K(:,:,1).*f +K(:,:,2).*ones(size(f)));
-elseif strcmpi(cohmodel,'IEC')
 else
     error('unknown coherence model')
 end
@@ -128,15 +131,12 @@ fftU0 = fft(u);
 fftU = fftU0;
 for ii = 2:N/2
     cohU = modelFunCoh(K,f2s(ii));
-    try
-        C = chol(cohU,'lower');
-    catch exception
-        [L,D]=ldl(cohU,'lower'); % a LDL decomposition is applied this time
-        C = L*sqrt(D);
-    end
-    dummy = C*exp(1i*angle(fftU0(ii,:)'));
-    fftU(ii,:) = abs(fftU0(ii,:)).*exp(1i*angle(dummy.'));
-    fftU(N-ii+2,:) = conj(fftU(ii,:));
+    C = chol(cohU,'lower');
+    phaseVector=exp(1i.*angle(fftU0(ii,:)'));
+    amplitude=abs(fftU0(ii,:))';
+    fftU(ii,:)=(amplitude.*(C*phaseVector))';
+    fftU(N-ii+2,:)=conj(fftU(ii,:));
+
 end
 fftU(1,:) = 0;
 fftU(N/2+1,:) = real(fftU0(N/2+1,:));
